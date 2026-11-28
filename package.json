@@ -16,7 +16,8 @@
     "dev": "tsx src/cli.tsx",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "prototype:layer-view": "tsx src/prototype/layer-view/cli.tsx"
   },
   "license": "MIT",
   "dependencies": {
