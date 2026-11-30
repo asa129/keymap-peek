@@ -16,7 +16,8 @@
     "dev": "tsx src/cli.tsx",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "test": "vitest run"
   },
   "license": "MIT",
   "dependencies": {
@@ -26,7 +27,9 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
+    "ink-testing-library": "^4.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
   }
 }
