@@ -2,11 +2,14 @@ import { useEffect, useMemo } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { parseVil, type Keycode, type Keymap } from './keymap.js';
 import { findKeyboard, type Keyboard, type PhysicalKey } from './keyboards.js';
+import { legendOf } from './legend.js';
 
 /** キー 1 つの枠の幅（枠線を含む） */
 const KEY_WIDTH = 6;
 /** 枠の内側に書ける文字数 */
 const LABEL_WIDTH = KEY_WIDTH - 2;
+/** キー 1 つの枠の高さ（枠線を含む）。上段と下段の 2 段 */
+const KEY_HEIGHT = 4;
 /** 左手と右手の間の隙間 */
 const SPLIT_GAP = 2;
 
@@ -60,7 +63,7 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
               {key ? (
                 <KeyCap keycode={keycodeAt(keymap, layer, key)} kind={key.kind} />
               ) : (
-                <Box width={KEY_WIDTH} height={3} />
+                <Box width={KEY_WIDTH} height={KEY_HEIGHT} />
               )}
             </Box>
           ))}
@@ -72,14 +75,17 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
 }
 
 function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey['kind'] }) {
+  const { upper, lower } = legendOf(keycode, LABEL_WIDTH);
   return (
     <Box
       width={KEY_WIDTH}
-      height={3}
+      height={KEY_HEIGHT}
+      flexDirection="column"
+      alignItems="center"
       borderStyle={kind === 'encoder' ? 'round' : 'single'}
-      justifyContent="center"
     >
-      <Text>{label(keycode)}</Text>
+      <Text>{upper ?? ' '}</Text>
+      <Text>{lower || ' '}</Text>
     </Box>
   );
 }
@@ -87,10 +93,4 @@ function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey[
 function keycodeAt(keymap: Keymap, layer: number, key: PhysicalKey): Keycode | null {
   const [row, col] = key.matrix;
   return keymap.layers[layer]?.[row]?.[col] ?? null;
-}
-
-/** 仮の表示: キーコード名から `KC_` を外し、枠に収まるよう切り詰める */
-function label(keycode: Keycode | null): string {
-  if (!keycode) return '';
-  return keycode.replace(/^KC_/, '').slice(0, LABEL_WIDTH);
 }
