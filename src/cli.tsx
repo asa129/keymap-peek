@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'ink';
 import { App } from './app.js';
+import { parseVil } from './keymap.js';
 
 const USAGE = 'Usage: keymap-peek <file.vil>';
 
@@ -12,8 +13,8 @@ if (!file) {
   process.exit(1);
 }
 
-const source = readFileSync(file, 'utf8');
-const instance = render(<App source={source} />);
+const keymap = parseVil(readFileSync(file, 'utf8'));
+const instance = render(<App keymap={keymap} columns={process.stdout.columns ?? 80} />);
 
 try {
   await instance.waitUntilExit();

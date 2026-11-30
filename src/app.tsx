@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
-import { parseVil, type Keycode, type Keymap } from './keymap.js';
+import type { Keycode, Keymap } from './keymap.js';
 import { findKeyboard, type Keyboard, type PhysicalKey } from './keyboards.js';
 import { legendOf } from './legend.js';
 
@@ -14,12 +14,13 @@ const KEY_HEIGHT = 4;
 const SPLIT_GAP = 2;
 
 type Props = {
-  /** `.vil` ファイルの中身 */
-  source: string;
+  /** 読み込んだキーマップ。読み込み方（.vil / ZMK）には依存しない */
+  keymap: Keymap;
+  /** ターミナルの幅（文字数） */
+  columns: number;
 };
 
-export function App({ source }: Props) {
-  const keymap = useMemo(() => parseVil(source), [source]);
+export function App({ keymap }: Props) {
   const keyboard = findKeyboard(keymap.uid);
 
   if (!keyboard) return <UnsupportedKeyboard uid={keymap.uid} />;
