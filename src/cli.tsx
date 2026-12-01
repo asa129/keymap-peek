@@ -14,10 +14,17 @@ if (!file) {
 }
 
 const keymap = parseVil(readFileSync(file, 'utf8'));
-const instance = render(<App keymap={keymap} columns={process.stdout.columns ?? 80} />);
+const app = () => <App keymap={keymap} columns={process.stdout.columns ?? 80} />;
+const instance = render(app());
+
+// ターミナルの大きさが変わったら、新しい幅を App に渡し直す
+const onResize = () => instance.rerender(app());
+process.stdout.on('resize', onResize);
 
 try {
   await instance.waitUntilExit();
 } catch {
   process.exitCode = 1;
+} finally {
+  process.stdout.off('resize', onResize);
 }

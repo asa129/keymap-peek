@@ -392,3 +392,45 @@ describe('エンコーダーの回転を表示する', () => {
     expect(lastFrame()).not.toContain('Vol-');
   });
 });
+
+describe('ターミナルの幅が足りないとき', () => {
+  /** 幅に余裕があるときに描かれたキーマップの、いちばん長い行の幅 */
+  function keymapWidth(): number {
+    const lines = renderVil(sample, 200).lastFrame()!.split('\n');
+    return Math.max(...lines.filter((l) => /[│┌└╭╰]/.test(l)).map((l) => l.length));
+  }
+
+  test('必要な幅ちょうどなら、キーマップが出る', () => {
+    const frame = renderVil(sample, keymapWidth()).lastFrame()!;
+    expect(frame).toContain('Tab');
+    expect(frame).not.toContain('幅を広げてください');
+  });
+
+  test('1 文字足りないと、キーマップの代わりに「幅を広げてください」と必要な幅が出る', () => {
+    const width = keymapWidth();
+    const frame = renderVil(sample, width - 1).lastFrame()!;
+    expect(frame).toContain('幅を広げてください');
+    expect(frame).toContain(String(width));
+    expect(frame).not.toContain('Tab');
+  });
+
+  test('実行中に広げるとキーマップに戻り、狭めると「幅を広げてください」に切り替わる', async () => {
+    const width = keymapWidth();
+    const keymap = parseVil(sample);
+    const { rerender, lastFrame, stdin } = renderKeymap(keymap, width - 1);
+    expect(lastFrame()).toContain('幅を広げてください');
+
+    rerender(<App keymap={keymap} columns={width} />);
+    await delay(20);
+    expect(lastFrame()).toContain('Tab');
+
+    // 選んでいたレイヤーは、幅が変わっても保たれる
+    await press(stdin, '1');
+    rerender(<App keymap={keymap} columns={width - 1} />);
+    await delay(20);
+    expect(lastFrame()).toContain('幅を広げてください');
+    rerender(<App keymap={keymap} columns={width} />);
+    await delay(20);
+    expect(layerList(lastFrame()!)).toContain('[1]');
+  });
+});

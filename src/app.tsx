@@ -22,11 +22,16 @@ type Props = {
   columns: number;
 };
 
-export function App({ keymap }: Props) {
+export function App({ keymap, columns }: Props) {
   const keyboard = findKeyboard(keymap.uid);
 
   if (!keyboard) return <UnsupportedKeyboard uid={keymap.uid} />;
-  return <KeymapView keymap={keymap} keyboard={keyboard} />;
+  return <KeymapView keymap={keymap} keyboard={keyboard} columns={columns} />;
+}
+
+/** キーマップを描くのに必要なターミナルの幅。物理配置の列数とキーの幅から計算する */
+function requiredWidth(keyboard: Keyboard): number {
+  return keyboard.width * KEY_WIDTH + SPLIT_GAP;
 }
 
 function UnsupportedKeyboard({ uid }: { uid: bigint }) {
@@ -40,7 +45,7 @@ function UnsupportedKeyboard({ uid }: { uid: bigint }) {
   return <Text color="red">{message}</Text>;
 }
 
-function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }) {
+function KeymapView({ keymap, keyboard, columns }: { keymap: Keymap; keyboard: Keyboard; columns: number }) {
   const { exit } = useApp();
   const [layer, setLayer] = useState(0);
   const lastLayer = keymap.layers.length - 1;
@@ -51,6 +56,20 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
     if (key.rightArrow) setLayer((l) => Math.min(l + 1, lastLayer));
     if (key.leftArrow) setLayer((l) => Math.max(l - 1, 0));
   });
+
+  // 幅が足りないときは、崩れた表示の代わりに案内を出す。選んでいるレイヤーは保つ
+  const needed = requiredWidth(keyboard);
+  if (columns < needed) {
+    return (
+      <Box flexDirection="column">
+        <Text color="yellow">ターミナルの幅を広げてください</Text>
+        <Text>
+          必要な幅: {needed} 文字 / 今の幅: {columns} 文字
+        </Text>
+        <Text dimColor>q で終了</Text>
+      </Box>
+    );
+  }
 
   const rows = Array.from({ length: keyboard.height }, (_, y) =>
     Array.from({ length: keyboard.width }, (_, x) => ({
