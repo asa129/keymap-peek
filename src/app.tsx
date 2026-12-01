@@ -10,6 +10,8 @@ const KEY_WIDTH = 6;
 const LABEL_WIDTH = KEY_WIDTH - 2;
 /** キー 1 つの枠の高さ（枠線を含む）。上段と下段の 2 段 */
 const KEY_HEIGHT = 4;
+/** ホールドの上段の色。上段は英字の略称か記号かで区別できるので、色は補助 */
+const HOLD_COLOR = 'cyan';
 /** 左手と右手の間の隙間 */
 const SPLIT_GAP = 2;
 
@@ -106,7 +108,7 @@ function LayerList({ keymap, keyboard, current }: { keymap: Keymap; keyboard: Ke
 }
 
 function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey['kind'] }) {
-  const { upper, lower } = legendOf(keycode, LABEL_WIDTH);
+  const { upper, upperKind, lower } = legendOf(keycode, LABEL_WIDTH);
   return (
     <Box
       width={KEY_WIDTH}
@@ -115,7 +117,7 @@ function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey[
       alignItems="center"
       borderStyle={kind === 'encoder' ? 'round' : 'single'}
     >
-      <Text>{upper ?? ' '}</Text>
+      <Text color={upperKind === 'hold' ? HOLD_COLOR : undefined}>{upper ?? ' '}</Text>
       <Text>{lower || ' '}</Text>
     </Box>
   );

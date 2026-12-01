@@ -281,3 +281,69 @@ describe('空レイヤー', () => {
     expect(lineWith(lastFrame()!, 'Mute')).toContain('Btn3');
   });
 });
+
+/** 行の中のキーの文字を、左から順に返す */
+function cellsOf(line: string): string[] {
+  return [...line.matchAll(/│([^│]+)│/g)].map((m) => m[1]!.trim());
+}
+
+describe('文字以外のキーを表示する', () => {
+  test('KC_NO は空欄で表示される', () => {
+    const frame = renderVil(withKeys({ KC_W: 'KC_NO' })).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab')).slice(0, 4)).toEqual(['Tab', 'Q', '', 'E']);
+  });
+
+  test('KC_TRNS（透過）は ▽ で表示される', () => {
+    const frame = renderVil(withKeys({ KC_E: 'KC_TRNS' })).lastFrame()!;
+    expect(keyWithLower(frame, '▽')).toEqual({ upper: '', lower: '▽' });
+  });
+
+  test('MO(n) は 1 段で、下段に Ln と表示される', () => {
+    const frame = renderVil(withKeys({ KC_Q: 'MO(0)', KC_W: 'MO(9)' })).lastFrame()!;
+    for (const label of ['L0', 'L1', 'L9']) expect(keyWithLower(frame, label).upper, label).toBe('');
+  });
+
+  test('LT(1,KC_SPC) は、上段 L1、下段 Spc で表示される', () => {
+    const frame = renderVil(withKeys({ KC_TAB: 'LT(1,KC_SPC)' })).lastFrame()!;
+    const row = lineWith(frame, 'Spc');
+    expect(cellsOf(row)[0]).toBe('Spc');
+    expect(keyWithLower(frame, 'Spc').upper).toBe('L1');
+  });
+
+  test('mod-tap は、上段に修飾キーの略称、下段にタップのキーが表示される', () => {
+    const source = withKeys({
+      KC_A: 'LCTL_T(KC_A)',
+      KC_S: 'RCTL_T(KC_S)',
+      KC_D: 'LSFT_T(KC_D)',
+      KC_F: 'RSFT_T(KC_F)',
+      KC_G: 'LALT_T(KC_G)',
+      KC_H: 'RALT_T(KC_H)',
+      KC_J: 'LGUI_T(KC_J)',
+      KC_K: 'RGUI_T(KC_K)',
+    });
+    const frame = renderVil(source).lastFrame()!;
+    const expected = { A: 'Ctl', S: 'Ctl', D: 'Sft', F: 'Sft', G: 'Alt', H: 'Alt', J: 'Gui', K: 'Gui' };
+    for (const [tap, hold] of Object.entries(expected)) {
+      expect(keyWithLower(frame, tap).upper, tap).toBe(hold);
+    }
+  });
+
+  test('ホールドがあるキーでは Shift 記号を出さない', () => {
+    const frame = renderVil(withKeys({ KC_Q: 'LT(1,KC_1)' })).lastFrame()!;
+    expect(keyWithLower(frame, '1').upper).toBe('L1');
+  });
+
+  test('USER00〜USER02 は U00〜U02 と縮めて表示される', async () => {
+    const { stdin, lastFrame } = renderVil(sample);
+    await press(stdin, '2');
+    for (const label of ['U00', 'U01', 'U02']) keyWithLower(lastFrame()!, label);
+  });
+
+  test('知らないキーコードは名前を切り詰めて表示され、枠が崩れない', () => {
+    const before = lineWith(renderVil(sample).lastFrame()!, 'Tab');
+    const frame = renderVil(withKeys({ KC_T: 'QK_BOOT' })).lastFrame()!;
+    const row = lineWith(frame, 'Tab');
+    expect(cellsOf(row)[5]).toBe('QK_B');
+    expect(row.length).toBe(before.length);
+  });
+});
