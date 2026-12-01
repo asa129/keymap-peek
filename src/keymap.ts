@@ -6,7 +6,12 @@ export type Keymap = {
   uid: bigint;
   /** layers[レイヤー][行][列]。マトリクス位置の順に並ぶ。 */
   layers: (Keycode | null)[][][];
+  /** encoders[レイヤー][エンコーダー番号] = [左回転, 右回転] */
+  encoders: EncoderRotation[][];
 };
+
+/** エンコーダーを回したときの割り当て。[左回転（↺）, 右回転（↻）] */
+export type EncoderRotation = readonly [ccw: Keycode, cw: Keycode];
 
 type ReviverContext = { source?: string };
 
@@ -18,12 +23,15 @@ export function parseVil(source: string): Keymap {
       return BigInt(context.source);
     }
     return value;
-  }) as { uid: bigint; layout: (string | number)[][][] };
+  }) as { uid: bigint; layout: (string | number)[][][]; encoder_layout?: [string, string][][] };
 
   return {
     uid: raw.uid,
     layers: raw.layout.map((rows) =>
       rows.map((cols) => cols.map((kc) => (typeof kc === 'string' ? kc : null))),
+    ),
+    encoders: raw.layout.map((_, layer) =>
+      (raw.encoder_layout?.[layer] ?? []).map(([ccw, cw]) => [ccw, cw] as const),
     ),
   };
 }

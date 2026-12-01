@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
-import type { Keycode, Keymap } from './keymap.js';
+import type { EncoderRotation, Keycode, Keymap } from './keymap.js';
 import { findKeyboard, isEmptyLayer, type Keyboard, type PhysicalKey } from './keyboards.js';
 import { legendOf } from './legend.js';
 
@@ -53,9 +53,10 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
   });
 
   const rows = Array.from({ length: keyboard.height }, (_, y) =>
-    Array.from({ length: keyboard.width }, (_, x) =>
-      keyboard.keys.find((k) => k.x === x && k.y === y),
-    ),
+    Array.from({ length: keyboard.width }, (_, x) => ({
+      key: keyboard.keys.find((k) => k.x === x && k.y === y),
+      rotation: keyboard.rotations.find((r) => r.x === x && r.y === y),
+    })),
   );
 
   return (
@@ -66,10 +67,12 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
       </Box>
       {rows.map((cells, y) => (
         <Box key={y}>
-          {cells.map((key, x) => (
+          {cells.map(({ key, rotation }, x) => (
             <Box key={x} marginLeft={x === keyboard.splitAt ? SPLIT_GAP : 0}>
               {key ? (
                 <KeyCap keycode={keycodeAt(keymap, layer, key)} kind={key.kind} />
+              ) : rotation ? (
+                <Rotation rotation={keymap.encoders[layer]?.[rotation.encoder]} />
               ) : (
                 <Box width={KEY_WIDTH} height={KEY_HEIGHT} />
               )}
@@ -103,6 +106,21 @@ function LayerList({ keymap, keyboard, current }: { keymap: Keymap; keyboard: Ke
           </Text>
         );
       })}
+    </Box>
+  );
+}
+
+/** エンコーダーの回転の割り当て。枠は付けず、キー 1 つ分の場所に 2 行で書く */
+function Rotation({ rotation }: { rotation: EncoderRotation | undefined }) {
+  const [ccw, cw] = rotation ?? [null, null];
+  return (
+    <Box width={KEY_WIDTH} height={KEY_HEIGHT} flexDirection="column" justifyContent="center">
+      {rotation && (
+        <>
+          <Text>↺ {legendOf(ccw, LABEL_WIDTH).lower}</Text>
+          <Text>↻ {legendOf(cw, LABEL_WIDTH).lower}</Text>
+        </>
+      )}
     </Box>
   );
 }

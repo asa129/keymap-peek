@@ -9,6 +9,16 @@ export type PhysicalKey = {
   kind: 'key' | 'encoder';
 };
 
+/** エンコーダーの回転の割り当てを描く位置 */
+export type EncoderRotationSlot = {
+  /** キーマップの `encoder_layout` での番号 */
+  encoder: number;
+  /** 画面上の列 */
+  x: number;
+  /** 画面上の段 */
+  y: number;
+};
+
 export type Keyboard = {
   name: string;
   uid: bigint;
@@ -19,6 +29,7 @@ export type Keyboard = {
   /** この列から右が右手側。左右の間に隙間を空けて描く。 */
   splitAt: number;
   keys: PhysicalKey[];
+  rotations: EncoderRotationSlot[];
 };
 
 /**
@@ -44,6 +55,11 @@ const cornix: Keyboard = (() => {
     height: 4,
     splitAt: 7,
     keys,
+    // 回転は押し込みの真下（親指の段の空いた位置）に描く。0 番が左、1 番が右
+    rotations: [
+      { encoder: 0, x: 6, y: 3 },
+      { encoder: 1, x: 7, y: 3 },
+    ],
   };
 })();
 

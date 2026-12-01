@@ -347,3 +347,48 @@ describe('文字以外のキーを表示する', () => {
     expect(row.length).toBe(before.length);
   });
 });
+
+describe('エンコーダーの回転を表示する', () => {
+  test('parseVil は、レイヤーごとのエンコーダーの割り当てを読み込む', () => {
+    const keymap = parseVil(sample);
+    expect(keymap.encoders[0]).toEqual([
+      ['KC_VOLD', 'KC_VOLU'],
+      ['KC_WH_U', 'KC_WH_D'],
+    ]);
+    expect(keymap.encoders).toHaveLength(keymap.layers.length);
+  });
+
+  test('左右のエンコーダーの押し込みの真下に、左回転と右回転の割り当てが出る', () => {
+    const lines = renderVil(sample).lastFrame()!.split('\n');
+    const press = lines.findIndex((l) => l.includes('│Mute│'));
+    const ccw = lines.findIndex((l) => l.includes('↺ Vol-'));
+    const cw = lines.findIndex((l) => l.includes('↻ Vol+'));
+    expect(ccw).toBeGreaterThan(press);
+    expect(cw).toBe(ccw + 1);
+    // 左は Mute の真下、右は Btn3 の真下
+    expect(lines[ccw]!.indexOf('↺ Vol-')).toBe(lines[press]!.indexOf('│Mute│'));
+    expect(lines[ccw]!.indexOf('↺ WhU')).toBe(lines[press]!.indexOf('│Btn3│'));
+    expect(lines[cw]!.indexOf('↻ WhD')).toBe(lines[press]!.indexOf('│Btn3│'));
+  });
+
+  test('回転を足しても、画面の幅は変わらない', () => {
+    const lines = renderVil(sample).lastFrame()!.split('\n');
+    const widest = Math.max(...lines.map((l) => l.length));
+    expect(lines.find((l) => l.includes('↺'))!.length).toBeLessThanOrEqual(widest);
+    expect(widest).toBe(lineWith(lines.join('\n'), 'Tab').length);
+  });
+
+  test('レイヤーを切り替えると、そのレイヤーの回転の割り当てに切り替わる', async () => {
+    const keymap = parseVil(sample);
+    const encoders = keymap.encoders.map((pairs, l) =>
+      l === 1 ? [['KC_LEFT', 'KC_RIGHT'], ['KC_MPRV', 'KC_MNXT']] as [string, string][] : pairs,
+    );
+    const { stdin, lastFrame } = renderKeymap({ ...keymap, encoders });
+    await press(stdin, '1');
+    expect(lastFrame()).toContain('↺ ←');
+    expect(lastFrame()).toContain('↻ →');
+    expect(lastFrame()).toContain('↺ Prev');
+    expect(lastFrame()).toContain('↻ Next');
+    expect(lastFrame()).not.toContain('Vol-');
+  });
+});
