@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'ink';
 import { App } from './app.js';
-import { parseVil } from './keymap.js';
+import { parseVil, VilError, type Keymap } from './keymap.js';
 
 const USAGE = 'Usage: keymap-peek <file.vil>';
 
@@ -13,7 +13,7 @@ if (!file) {
   process.exit(1);
 }
 
-const keymap = parseVil(readFileSync(file, 'utf8'));
+const keymap = load(file);
 const app = () => <App keymap={keymap} columns={process.stdout.columns ?? 80} />;
 const instance = render(app());
 
@@ -27,4 +27,27 @@ try {
   process.exitCode = 1;
 } finally {
   process.stdout.off('resize', onResize);
+}
+
+/** ファイルを読み込む。読めないときは、TUI を開く前に理由を表示して終了する */
+function load(path: string): Keymap {
+  let source: string;
+  try {
+    source = readFileSync(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') fail(`ファイルが見つかりません: ${path}`);
+    throw error;
+  }
+
+  try {
+    return parseVil(source);
+  } catch (error) {
+    if (error instanceof VilError) fail(`.vil として読めません: ${path}（${error.message}）`);
+    throw error;
+  }
+}
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
 }

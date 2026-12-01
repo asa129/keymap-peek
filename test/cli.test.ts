@@ -28,3 +28,44 @@ describe('CLI', () => {
     expect(result.status).not.toBe(0);
   });
 });
+
+/** 一時ディレクトリに `content` を書いたファイルを作り、そのパスを返す */
+function fileWith(name: string, content: string): string {
+  const file = join(mkdtempSync(join(tmpdir(), 'keymap-peek-')), name);
+  writeFileSync(file, content);
+  return file;
+}
+
+/** TUI を開かずに、標準エラー出力にメッセージを出して 0 以外で終わったことを確かめる */
+function expectFailedBeforeTui(result: ReturnType<typeof run>, ...messages: string[]) {
+  for (const message of messages) expect(result.stderr).toContain(message);
+  expect(result.stdout).toBe('');
+  expect(result.status).not.toBe(0);
+}
+
+describe('読み込めないファイルのエラー', () => {
+  test('存在しないパスを渡すと、ファイルが見つからないことを表示する', () => {
+    const missing = join(mkdtempSync(join(tmpdir(), 'keymap-peek-')), 'nothing.vil');
+    expectFailedBeforeTui(run(missing), 'ファイルが見つかりません', missing);
+  });
+
+  test('JSON として読めないファイルを渡すと、.vil として読めないことを表示する', () => {
+    const file = fileWith('broken.vil', '{"uid": 1, "layout": [');
+    expectFailedBeforeTui(run(file), '.vil として読めません', 'JSON として読めません');
+  });
+
+  test('uid だけない JSON を渡すと、.vil として読めないことを表示する', () => {
+    const file = fileWith('no-uid.vil', JSON.stringify({ version: 1, layout: [] }));
+    expectFailedBeforeTui(run(file), '.vil として読めません', 'uid');
+  });
+
+  test('layout だけない JSON を渡すと、.vil として読めないことを表示する', () => {
+    const file = fileWith('no-layout.vil', '{"version": 1, "uid": 16882930253541522617}');
+    expectFailedBeforeTui(run(file), '.vil として読めません', 'layout');
+  });
+
+  test('layout が配列でない JSON を渡すと、.vil として読めないことを表示する', () => {
+    const file = fileWith('bad-layout.vil', '{"uid": 16882930253541522617, "layout": "x"}');
+    expectFailedBeforeTui(run(file), '.vil として読めません', 'layout');
+  });
+});
