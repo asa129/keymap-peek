@@ -52,3 +52,19 @@ const keyboards: Keyboard[] = [cornix];
 export function findKeyboard(uid: bigint): Keyboard | undefined {
   return keyboards.find((kb) => kb.uid === uid);
 }
+
+/** 何も割り当てられていない、または透過のキーコード */
+const BLANK_KEYCODES = new Set(['KC_NO', 'KC_TRNS']);
+
+/**
+ * 空レイヤーかどうか。エンコーダーを除くすべてのキーが、
+ * 何も割り当てられていないか透過なら空レイヤー。
+ */
+export function isEmptyLayer(keyboard: Keyboard, layer: (string | null)[][]): boolean {
+  return keyboard.keys
+    .filter((key) => key.kind !== 'encoder')
+    .every((key) => {
+      const keycode = layer[key.matrix[0]]?.[key.matrix[1]] ?? null;
+      return keycode === null || BLANK_KEYCODES.has(keycode);
+    });
+}

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import type { Keycode, Keymap } from './keymap.js';
-import { findKeyboard, type Keyboard, type PhysicalKey } from './keyboards.js';
+import { findKeyboard, isEmptyLayer, type Keyboard, type PhysicalKey } from './keyboards.js';
 import { legendOf } from './legend.js';
 
 /** キー 1 つの枠の幅（枠線を含む） */
@@ -40,10 +40,14 @@ function UnsupportedKeyboard({ uid }: { uid: bigint }) {
 
 function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }) {
   const { exit } = useApp();
-  const layer = 0;
+  const [layer, setLayer] = useState(0);
+  const lastLayer = keymap.layers.length - 1;
 
-  useInput((input) => {
+  useInput((input, key) => {
     if (input === 'q') exit();
+    if (/^[0-9]$/.test(input) && Number(input) <= lastLayer) setLayer(Number(input));
+    if (key.rightArrow) setLayer((l) => Math.min(l + 1, lastLayer));
+    if (key.leftArrow) setLayer((l) => Math.max(l - 1, 0));
   });
 
   const rows = Array.from({ length: keyboard.height }, (_, y) =>
@@ -54,9 +58,10 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
 
   return (
     <Box flexDirection="column">
-      <Text bold>
-        {keyboard.name} - Layer {layer}
-      </Text>
+      <Box>
+        <Text bold>{keyboard.name}</Text>
+        <LayerList keymap={keymap} keyboard={keyboard} current={layer} />
+      </Box>
       {rows.map((cells, y) => (
         <Box key={y}>
           {cells.map((key, x) => (
@@ -70,7 +75,32 @@ function KeymapView({ keymap, keyboard }: { keymap: Keymap; keyboard: Keyboard }
           ))}
         </Box>
       ))}
-      <Text dimColor>q で終了</Text>
+      <Text dimColor>0〜9 / ←→ でレイヤーを切り替え   q で終了</Text>
+    </Box>
+  );
+}
+
+/**
+ * レイヤーの一覧。今のレイヤーは角括弧で囲み、空レイヤーは番号の前に · を付けてグレーにする。
+ * 色がなくても区別できるよう、色と記号の両方を使う。
+ */
+function LayerList({ keymap, keyboard, current }: { keymap: Keymap; keyboard: Keyboard; current: number }) {
+  return (
+    <Box marginLeft={2} gap={1}>
+      {keymap.layers.map((layer, n) => {
+        const empty = isEmptyLayer(keyboard, layer);
+        const name = `${empty ? '·' : ''}${n}`;
+        return n === current ? (
+          <Text key={n} inverse dimColor={empty}>
+            [{name}]
+          </Text>
+        ) : (
+          <Text key={n} dimColor={empty}>
+            {' '}
+            {name}{' '}
+          </Text>
+        );
+      })}
     </Box>
   );
 }

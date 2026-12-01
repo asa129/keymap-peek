@@ -3,7 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { cleanup, render as renderInk } from 'ink-testing-library';
 import { afterEach, describe, expect, test } from 'vitest';
 import { App } from '../src/app.js';
-import { parseVil } from '../src/keymap.js';
+import { findKeyboard } from '../src/keyboards.js';
+import { parseVil, type Keymap } from '../src/keymap.js';
 
 const sample = readFileSync(new URL('../samples/cornix-default-keymap.vil', import.meta.url), 'utf8');
 const CORNIX_UID = '16882930253541522617';
@@ -12,7 +13,44 @@ afterEach(() => cleanup());
 
 /** `.vil` の中身を読み込み、指定した幅のターミナルとして画面コンポーネントを描画する */
 function renderVil(source: string, columns = 100) {
-  return renderInk(<App keymap={parseVil(source)} columns={columns} />);
+  return renderKeymap(parseVil(source), columns);
+}
+
+function renderKeymap(keymap: Keymap, columns = 100) {
+  return renderInk(<App keymap={keymap} columns={columns} />);
+}
+
+const RIGHT = '\u001B[C';
+const LEFT = '\u001B[D';
+
+/** キーを押して、画面が描き直されるのを待つ */
+async function press(stdin: { write: (data: string) => void }, ...keys: string[]) {
+  for (const key of keys) {
+    await delay(20);
+    stdin.write(key);
+  }
+  await delay(20);
+}
+
+/** レイヤー一覧の行 */
+function layerList(frame: string): string {
+  return lineWith(frame, ']');
+}
+
+/** レイヤー `layer` のエンコーダー以外の全キーを、`keycodes(i)` が返すキーコードに書き換える */
+function fillLayer(keymap: Keymap, layer: number, keycodes: (i: number) => string): Keymap {
+  const encoders = findKeyboard(keymap.uid)!
+    .keys.filter((k) => k.kind === 'encoder')
+    .map((k) => k.matrix.join(','));
+  let i = 0;
+  const layers = keymap.layers.map((rows, l) =>
+    l !== layer
+      ? rows
+      : rows.map((cols, r) =>
+          cols.map((kc, c) => (kc === null || encoders.includes(`${r},${c}`) ? kc : keycodes(i++))),
+        ),
+  );
+  return { ...keymap, layers };
 }
 
 /** `needle` を含む行を返す */
@@ -169,5 +207,77 @@ describe('終了', () => {
     stdin.write('x');
     await delay(10);
     expect(stdin.listenerCount('readable')).toBeGreaterThan(0);
+  });
+});
+
+describe('レイヤーを切り替える', () => {
+  test('画面上部にすべてのレイヤーが並び、今のレイヤーが角括弧で囲まれる', () => {
+    const frame = renderVil(sample).lastFrame()!;
+    const list = layerList(frame);
+    expect(list).toContain('[0]');
+    for (const n of [1, 2, 3]) expect(list).toMatch(new RegExp(`(?<![\\[·\\d])${n}(?![\\]\\d])`));
+  });
+
+  test('数字キーで、その番号のレイヤーに切り替わる', async () => {
+    const { stdin, lastFrame } = renderVil(sample);
+    await press(stdin, '1');
+    expect(layerList(lastFrame()!)).toContain('[1]');
+    expect(layerList(lastFrame()!)).not.toContain('[0]');
+    // レイヤー 1 の 1 段目は Esc 1 2 3 4 5
+    expect(keyWithLower(lastFrame()!, '1').upper).toBe('!');
+    expect(keyWithLower(lastFrame()!, 'Esc').upper).toBe('');
+  });
+
+  test('存在しない番号のキーを押しても何も起きない', async () => {
+    const keymap = parseVil(sample);
+    const { stdin, lastFrame } = renderKeymap({ ...keymap, layers: keymap.layers.slice(0, 4) });
+    await press(stdin, '2', '7');
+    expect(layerList(lastFrame()!)).toContain('[2]');
+    expect(layerList(lastFrame()!)).not.toMatch(/7/);
+  });
+
+  test('→ で次、← で前のレイヤーに切り替わる', async () => {
+    const { stdin, lastFrame } = renderVil(sample);
+    await press(stdin, RIGHT, RIGHT);
+    expect(layerList(lastFrame()!)).toContain('[2]');
+    await press(stdin, LEFT);
+    expect(layerList(lastFrame()!)).toContain('[1]');
+  });
+
+  test('← と → は端で止まる', async () => {
+    const { stdin, lastFrame } = renderVil(sample);
+    await press(stdin, LEFT);
+    expect(layerList(lastFrame()!)).toContain('[0]');
+    await press(stdin, '9', RIGHT);
+    expect(layerList(lastFrame()!)).toContain('[·9]');
+  });
+});
+
+describe('空レイヤー', () => {
+  test('サンプルのレイヤー 4〜9 は、番号の前に · が付く', () => {
+    const list = layerList(renderVil(sample).lastFrame()!);
+    for (const n of [4, 5, 6, 7, 8, 9]) expect(list).toContain(`·${n}`);
+    for (const n of [1, 2, 3]) expect(list).not.toContain(`·${n}`);
+  });
+
+  test('レイヤー 2（USER00〜USER02 とエンコーダーの押し込みだけ）は空レイヤーではない', () => {
+    expect(layerList(renderVil(sample).lastFrame()!)).not.toContain('·2');
+  });
+
+  test('すべてのキーを KC_TRNS にしたレイヤーは空レイヤー', () => {
+    const keymap = fillLayer(parseVil(sample), 1, () => 'KC_TRNS');
+    expect(layerList(renderKeymap(keymap).lastFrame()!)).toContain('·1');
+  });
+
+  test('KC_NO と KC_TRNS が混ざったレイヤーは空レイヤー', () => {
+    const keymap = fillLayer(parseVil(sample), 1, (i) => (i % 2 === 0 ? 'KC_NO' : 'KC_TRNS'));
+    expect(layerList(renderKeymap(keymap).lastFrame()!)).toContain('·1');
+  });
+
+  test('空レイヤーを選んでも、中身が表示される', async () => {
+    const { stdin, lastFrame } = renderVil(sample);
+    await press(stdin, '4');
+    expect(layerList(lastFrame()!)).toContain('[·4]');
+    expect(lineWith(lastFrame()!, 'Mute')).toContain('Btn3');
   });
 });
