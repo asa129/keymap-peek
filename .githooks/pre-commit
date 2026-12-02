@@ -1,0 +1,5 @@
+#!/bin/sh
+# コミット前に型チェックとテストを実行する（npm install 時に prepare で有効になる）
+set -e
+npm run --silent typecheck
+npm test --silent
