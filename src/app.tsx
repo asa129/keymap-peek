@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
-import type { EncoderRotation, Keycode, Keymap } from './keymap.js';
+import { NONE, type Binding, type EncoderRotation, type KeyboardIdentity, type Keymap } from './keymap.js';
 import { findKeyboard, isEmptyLayer, type Keyboard, type PhysicalKey } from './keyboards.js';
 import { legendOf } from './legend.js';
 
@@ -23,9 +23,9 @@ type Props = {
 };
 
 export function App({ keymap, columns }: Props) {
-  const keyboard = findKeyboard(keymap.uid);
+  const keyboard = findKeyboard(keymap.identity);
 
-  if (!keyboard) return <UnsupportedKeyboard uid={keymap.uid} />;
+  if (!keyboard) return <UnsupportedKeyboard identity={keymap.identity} />;
   return <KeymapView keymap={keymap} keyboard={keyboard} columns={columns} />;
 }
 
@@ -34,9 +34,9 @@ function requiredWidth(keyboard: Keyboard): number {
   return keyboard.width * KEY_WIDTH + SPLIT_GAP;
 }
 
-function UnsupportedKeyboard({ uid }: { uid: bigint }) {
+function UnsupportedKeyboard({ identity }: { identity: KeyboardIdentity }) {
   const { exit } = useApp();
-  const message = `対応していないキーボードです (uid: ${uid})`;
+  const message = `対応していないキーボードです (uid: ${identity.uid})`;
 
   useEffect(() => {
     exit(new Error(message));
@@ -89,7 +89,7 @@ function KeymapView({ keymap, keyboard, columns }: { keymap: Keymap; keyboard: K
           {cells.map(({ key, rotation }, x) => (
             <Box key={x} marginLeft={x === keyboard.splitAt ? SPLIT_GAP : 0}>
               {key ? (
-                <KeyCap keycode={keycodeAt(keymap, layer, key)} kind={key.kind} />
+                <KeyCap binding={bindingAt(keymap, layer, key)} kind={key.kind} />
               ) : rotation ? (
                 <Rotation rotation={keymap.encoders[layer]?.[rotation.encoder]} />
               ) : (
@@ -144,8 +144,8 @@ function Rotation({ rotation }: { rotation: EncoderRotation | undefined }) {
   );
 }
 
-function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey['kind'] }) {
-  const { upper, upperKind, lower } = legendOf(keycode, LABEL_WIDTH);
+function KeyCap({ binding, kind }: { binding: Binding; kind: PhysicalKey['kind'] }) {
+  const { upper, upperKind, lower } = legendOf(binding, LABEL_WIDTH);
   return (
     <Box
       width={KEY_WIDTH}
@@ -160,7 +160,6 @@ function KeyCap({ keycode, kind }: { keycode: Keycode | null; kind: PhysicalKey[
   );
 }
 
-function keycodeAt(keymap: Keymap, layer: number, key: PhysicalKey): Keycode | null {
-  const [row, col] = key.matrix;
-  return keymap.layers[layer]?.[row]?.[col] ?? null;
+function bindingAt(keymap: Keymap, layer: number, key: PhysicalKey): Binding {
+  return keymap.layers[layer]?.[key.position] ?? NONE;
 }

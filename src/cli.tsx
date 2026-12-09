@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'ink';
 import { App } from './app.js';
-import { parseVil, VilError, type Keymap } from './keymap.js';
+import type { Keymap } from './keymap.js';
+import { parseVil, VilError } from './vil.js';
 
 const USAGE = 'Usage: keymap-peek <file.vil>';
 
