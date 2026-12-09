@@ -28,7 +28,11 @@ export type NamedKey =
   | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'
   | 'MUTE' | 'VOLUME_UP' | 'VOLUME_DOWN' | 'PLAY_PAUSE' | 'NEXT_TRACK' | 'PREVIOUS_TRACK'
   | 'MOUSE_BUTTON_1' | 'MOUSE_BUTTON_2' | 'MOUSE_BUTTON_3' | 'MOUSE_BUTTON_4' | 'MOUSE_BUTTON_5'
-  | 'WHEEL_UP' | 'WHEEL_DOWN' | 'WHEEL_LEFT' | 'WHEEL_RIGHT';
+  | 'WHEEL_UP' | 'WHEEL_DOWN' | 'WHEEL_LEFT' | 'WHEEL_RIGHT'
+  /** Mac の JIS 配列の「かな」キー */
+  | 'LANG1'
+  /** Mac の JIS 配列の「英数」キー */
+  | 'LANG2';
 
 /** 英字キー。名前は大文字 1 文字 */
 export type LetterKey = `${'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z'}`;
@@ -71,6 +75,12 @@ export type Binding =
   | { kind: 'layer'; layer: number }
   /** ホールドとタップで別の機能 */
   | { kind: 'hold-tap'; hold: Hold; tap: Binding }
+  /** マウスのボタンのクリック（ZMK の `&mkp LCLK` など） */
+  | { kind: 'mouse-click'; button: 'left' | 'right' }
+  /** 出力先の切り替え（ZMK の `&out OUT_USB` など） */
+  | { kind: 'output'; output: 'usb' | 'ble' }
+  /** 次の Bluetooth の接続先に切り替える（ZMK の `&bt BT_NXT`） */
+  | { kind: 'bluetooth-next' }
   /** キーボード独自のキー（Vial の USER00 など）。id は番号の文字列 */
   | { kind: 'user'; id: string }
   /** keymap-peek が知らない割り当て。name は形式ごとの元の名前 */
@@ -80,10 +90,11 @@ export type Binding =
 export type EncoderRotation = readonly [ccw: Binding, cw: Binding];
 
 /**
- * キーマップがどのキーボードのものかを見分ける手がかり。形式ごとに違う（ADR 0002）。
- * - `.vil`: Vial がキーボードの種類ごとに振る uid
+ * キーマップがどのキーボードのものかを見分ける手がかり。形式ごとに違う。
+ * - `.vil`: Vial がキーボードの種類ごとに振る uid（ADR 0002）
+ * - ZMK `.keymap`: 1 レイヤーのキー数（ADR 0004）
  */
-export type KeyboardIdentity = { format: 'vil'; uid: bigint };
+export type KeyboardIdentity = { format: 'vil'; uid: bigint } | { format: 'zmk'; keyCount: number };
 
 export type Keymap = {
   identity: KeyboardIdentity;

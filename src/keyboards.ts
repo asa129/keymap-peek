@@ -74,11 +74,48 @@ const cornix: Keyboard = (() => {
   };
 })();
 
-const keyboards: Keyboard[] = [cornix];
+/** torabo-tsuki の 1 レイヤーのキー数 */
+const TORABO_TSUKI_KEY_COUNT = 66;
+
+/**
+ * torabo-tsuki の物理配置。zmk-keyboard-torabo-tsuki-lp の `config/info.json` の x / y を写したもの。
+ * - キー番号は `bindings` の並び順。1〜2 段目は 12 キー、3〜5 段目は 14 キー
+ * - info.json では x = 7 の列がどの段も空いている（左右の間）。ここは詰めて、左右の隙間として描く
+ */
+const toraboTsuki: Keyboard = (() => {
+  const rows = [
+    [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
+    [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
+    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
+    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
+    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
+  ];
+  const keys: PhysicalKey[] = [];
+  rows.forEach((xs, y) => {
+    for (const x of xs) keys.push({ position: keys.length, x: x < 7 ? x : x - 1, y, kind: 'key' });
+  });
+  return {
+    name: 'torabo-tsuki',
+    identity: { format: 'zmk', keyCount: TORABO_TSUKI_KEY_COUNT },
+    width: 14,
+    height: 5,
+    splitAt: 7,
+    keys,
+    rotations: [],
+  };
+})();
+
+const keyboards: Keyboard[] = [cornix, toraboTsuki];
 
 /** キーマップの見分ける手がかりから、登録されているキーボードを探す */
 export function findKeyboard(identity: KeyboardIdentity): Keyboard | undefined {
-  return keyboards.find((kb) => kb.identity.format === identity.format && kb.identity.uid === identity.uid);
+  return keyboards.find((kb) => sameIdentity(kb.identity, identity));
+}
+
+function sameIdentity(a: KeyboardIdentity, b: KeyboardIdentity): boolean {
+  if (a.format === 'vil' && b.format === 'vil') return a.uid === b.uid;
+  if (a.format === 'zmk' && b.format === 'zmk') return a.keyCount === b.keyCount;
+  return false;
 }
 
 /**

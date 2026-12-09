@@ -6,9 +6,11 @@ import { App } from '../src/app.js';
 import { findKeyboard } from '../src/keyboards.js';
 import type { Keymap } from '../src/keymap.js';
 import { parseVil } from '../src/vil.js';
+import { parseZmk } from '../src/zmk.js';
 
 const sample = readFileSync(new URL('../samples/cornix-default-keymap.vil', import.meta.url), 'utf8');
 const CORNIX_UID = '16882930253541522617';
+const toraboTsuki = readFileSync(new URL('../samples/torabo-tsuki-lp.keymap', import.meta.url), 'utf8');
 
 afterEach(() => cleanup());
 
@@ -503,5 +505,120 @@ describe('ターミナルの幅が足りないとき', () => {
     rerender(<App keymap={keymap} columns={width} />);
     await delay(20);
     expect(layerList(lastFrame()!)).toContain('[1]');
+  });
+});
+
+/** `.keymap` の中身を読み込み、指定した幅のターミナルとして画面コンポーネントを描画する */
+function renderZmk(source: string, columns = 100) {
+  return renderKeymap(parseZmk(source), columns);
+}
+
+/** 下段の行に `needle` があるキーの段について、各キーの上段と下段を左から返す */
+function keysInRow(frame: string, needle: string): { upper: string; lower: string }[] {
+  const lines = frame.split('\n');
+  // すぐ上が枠線の行は上段なので、下段の行だけを探す
+  const i = lines.findIndex((l, n) => n > 0 && cellsOf(l).includes(needle) && !/[┌╭]/.test(lines[n - 1]!));
+  if (i < 1) throw new Error(`下段に "${needle}" がある行がない:\n${frame}`);
+  // 全角の文字（かな、英数）は 1 文字で 2 列使うので、位置ではなくマスの順番で上段と下段を組にする
+  const uppers = cellsOf(lines[i - 1]!);
+  return cellsOf(lines[i]!).map((lower, n) => ({ upper: uppers[n]!, lower }));
+}
+
+describe('torabo-tsuki の .keymap を表示する', () => {
+  test('キーボード名と 4 つのレイヤーが出る', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    expect(frame).toContain('torabo-tsuki');
+    expect(layerList(frame)).toMatch(/\[0\]\s+1\s+2\s+3\s*$/);
+  });
+
+  test('1 段目は、左手の Esc から右手の Bspc まで実物どおりに並ぶ', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    expectInOrder(lineWith(frame, 'Esc'), ['Esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Bspc']);
+  });
+
+  test('3 段目の内側に、左右のマウスのクリックが並ぶ', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    expectInOrder(lineWith(frame, 'Caps'), ['Caps', 'A', 'S', 'D', 'F', 'G', 'LClk', 'RClk', 'H', 'J', 'K', 'L', ';', "'"]);
+  });
+
+  test('&kp は .vil と同じルールで、通常文字と Shift 記号を出す', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    expect(keyWithLower(frame, ';').upper).toBe(':');
+    expect(keyWithLower(frame, '1').upper).toBe('!');
+    expect(keyWithLower(frame, 'Q').upper).toBe('');
+  });
+
+  test('親指の段は、ホールドとタップのキーが実物どおりに並ぶ', () => {
+    const keys = keysInRow(renderZmk(toraboTsuki).lastFrame()!, 'かな');
+    expect(keys).toEqual([
+      { upper: '', lower: 'Ctl' },
+      { upper: '', lower: 'Ctl' },
+      { upper: '', lower: 'Gui' },
+      { upper: '', lower: 'Alt' },
+      { upper: '', lower: 'Bspc' },
+      { upper: 'L2', lower: 'Spc' },
+      { upper: 'Sft', lower: 'かな' },
+      { upper: 'Sft', lower: '英数' },
+      { upper: 'L3', lower: 'Ent' },
+      { upper: '', lower: 'Bspc' },
+      { upper: '', lower: 'Alt' },
+      { upper: '', lower: 'Gui' },
+      { upper: '', lower: 'Ctl' },
+      { upper: '', lower: 'Ctl' },
+    ]);
+  });
+
+  test('&mt RIGHT_SHIFT FSLH は、上段 Sft、下段 / で出る', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    expect(keyWithLower(frame, '/')).toEqual({ upper: 'Sft', lower: '/' });
+  });
+
+  test('&trans は ▽ で出る', async () => {
+    const { stdin, lastFrame } = renderZmk(toraboTsuki);
+    await press(stdin, '1');
+    expect(keyWithLower(lastFrame()!, '▽').upper).toBe('');
+  });
+
+  test('レイヤー 2 では、COLON や LS(N1) が 1 段の記号で出る', async () => {
+    const { stdin, lastFrame } = renderZmk(toraboTsuki);
+    await press(stdin, '2');
+    const frame = lastFrame()!;
+    for (const symbol of [':', '!', '@', '{', '}', '_', '+']) {
+      expect(keyWithLower(frame, symbol), symbol).toEqual({ upper: '', lower: symbol });
+    }
+    expect(keyWithLower(frame, '-').upper).toBe('_');
+    expect(keyWithLower(frame, '[').upper).toBe('{');
+  });
+
+  test('レイヤー 3 では、DQT・PIPE・TILDE が 1 段の記号で出て、出力先や Bluetooth の切り替えは略称で出る', async () => {
+    const { stdin, lastFrame } = renderZmk(toraboTsuki);
+    await press(stdin, '3');
+    const frame = lastFrame()!;
+    for (const symbol of ['"', '|', '~']) {
+      expect(keyWithLower(frame, symbol), symbol).toEqual({ upper: '', lower: symbol });
+    }
+    expect(keyWithLower(frame, "'").upper).toBe('"');
+    expect(keyWithLower(frame, '`').upper).toBe('~');
+    expectInOrder(lineWith(frame, 'USB'), ['F11', 'F12', 'USB', 'BLE', 'BT>']);
+  });
+
+  test('&none は空欄で出る', () => {
+    const frame = renderZmk(toraboTsuki.replace('&kp W ', '&none ')).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab')).slice(0, 4)).toEqual(['Tab', 'Q', '', 'E']);
+  });
+
+  test('知らない機能は、名前を切り詰めて出る', () => {
+    const frame = renderZmk(toraboTsuki.replace('&kp T ', '&caps_word ')).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab'))[5]).toBe('caps');
+  });
+
+  test('空レイヤーはない（レイヤー 1 にはマウスのクリックがある）', () => {
+    expect(layerList(renderZmk(toraboTsuki).lastFrame()!)).not.toContain('·');
+  });
+
+  test('必要な幅は Cornix と同じで、1 文字足りないと「幅を広げてください」が出る', () => {
+    const width = 86;
+    expect(renderZmk(toraboTsuki, width).lastFrame()).toContain('Esc');
+    expect(renderZmk(toraboTsuki, width - 1).lastFrame()).toContain('ターミナルの幅を広げてください');
   });
 });
