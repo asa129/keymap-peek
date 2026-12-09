@@ -2,19 +2,22 @@
 // 形式（.vil / ZMK .keymap）ごとの読み込みがこの形に変換し、表示側はこの形だけを見る。
 
 /** Shift と一緒に押すと別の文字が入力されるキー。数字と記号 */
-export type ShiftableKey =
-  | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '0'
-  | 'MINUS'
-  | 'EQUAL'
-  | 'LEFT_BRACKET'
-  | 'RIGHT_BRACKET'
-  | 'BACKSLASH'
-  | 'SEMICOLON'
-  | 'QUOTE'
-  | 'GRAVE'
-  | 'COMMA'
-  | 'DOT'
-  | 'SLASH';
+export const SHIFTABLE_KEYS = [
+  '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
+  'MINUS',
+  'EQUAL',
+  'LEFT_BRACKET',
+  'RIGHT_BRACKET',
+  'BACKSLASH',
+  'SEMICOLON',
+  'QUOTE',
+  'GRAVE',
+  'COMMA',
+  'DOT',
+  'SLASH',
+] as const;
+
+export type ShiftableKey = (typeof SHIFTABLE_KEYS)[number];
 
 /** Shift で変わらない、名前で表すキー */
 export type NamedKey =
@@ -29,6 +32,14 @@ export type NamedKey =
 
 /** 英字キー。名前は大文字 1 文字 */
 export type LetterKey = `${'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z'}`;
+
+export function isShiftableKey(key: KeyName): key is ShiftableKey {
+  return (SHIFTABLE_KEYS as readonly string[]).includes(key);
+}
+
+export function isLetterKey(key: KeyName): key is LetterKey {
+  return /^[A-Z]$/.test(key);
+}
 
 /** ファンクションキー（F1、F12 など） */
 export type FunctionKey = `F${number}`;
@@ -54,6 +65,8 @@ export type Binding =
   | { kind: 'transparent' }
   /** キーを押す */
   | { kind: 'key'; key: KeyName }
+  /** Shift 付きキー。Shift と一緒にキーを押したことになる。Shift で変わるキー（数字・記号・英字）だけ */
+  | { kind: 'key-with-shift'; key: ShiftableKey | LetterKey }
   /** 押している間、その番号のレイヤーに切り替える */
   | { kind: 'layer'; layer: number }
   /** ホールドとタップで別の機能 */

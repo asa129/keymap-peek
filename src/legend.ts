@@ -1,4 +1,4 @@
-import type { Binding, Hold, KeyName, Modifier, NamedKey, ShiftableKey } from './keymap.js';
+import { isShiftableKey, type Binding, type Hold, type KeyName, type Modifier, type NamedKey, type ShiftableKey } from './keymap.js';
 
 /** キートップに書く文字。上段がないキーは 1 段で表示する。 */
 export type Legend = {
@@ -103,6 +103,9 @@ export function legendOf(binding: Binding | null, maxWidth: number): Legend {
       return single(`U${binding.id}`);
     case 'key':
       return keyLegend(binding.key);
+    case 'key-with-shift':
+      // 押しただけで出る文字を 1 段で書く。英字は Shift しても名前のまま
+      return single(isShiftableKey(binding.key) ? SHIFTED[binding.key][1] : binding.key);
     case 'unknown':
       // 知らない割り当ては、名前を枠に収まるよう切り詰めて出す
       return single(binding.name.slice(0, maxWidth));
@@ -110,8 +113,8 @@ export function legendOf(binding: Binding | null, maxWidth: number): Legend {
 }
 
 function keyLegend(key: KeyName): Legend {
-  if (key in SHIFTED) {
-    const [lower, upper] = SHIFTED[key as ShiftableKey];
+  if (isShiftableKey(key)) {
+    const [lower, upper] = SHIFTED[key];
     return { upper, upperKind: 'shifted', lower };
   }
   if (key in NAMED) return single(NAMED[key as NamedKey]);

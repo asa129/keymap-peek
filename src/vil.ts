@@ -1,5 +1,5 @@
 // Vial が書き出した `.vil`（JSON）を、キーマップの中立の形に変換する。
-import { NONE, type Binding, type KeyName, type Keymap, type Modifier } from './keymap.js';
+import { isLetterKey, isShiftableKey, NONE, type Binding, type KeyName, type Keymap, type Modifier } from './keymap.js';
 
 /** `.vil` として読めないときのエラー。理由で「JSON として読めない」と「必要な項目がない」を区別する */
 export class VilError extends Error {
@@ -178,6 +178,15 @@ function bindingOf(keycode: string): Binding {
   const modTap = keycode.match(/^[LR](CTL|SFT|ALT|GUI)_T\((\w+)\)$/);
   if (modTap) {
     return { kind: 'hold-tap', hold: { kind: 'modifier', modifier: MOD_TAP[modTap[1]!]! }, tap: bindingOf(modTap[2]!) };
+  }
+
+  // Shift で変わるキーだけを Shift 付きキーにする。それ以外（LSFT(KC_TAB) など）は知らない割り当てのまま
+  const withShift = keycode.match(/^[LR]SFT\((\w+)\)$/);
+  if (withShift) {
+    const inner = bindingOf(withShift[1]!);
+    if (inner.kind === 'key' && (isShiftableKey(inner.key) || isLetterKey(inner.key))) {
+      return { kind: 'key-with-shift', key: inner.key };
+    }
   }
 
   const user = keycode.match(/^USER(\d+)$/);

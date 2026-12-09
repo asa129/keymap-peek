@@ -86,6 +86,8 @@ function keyWithLower(frame: string, lower: string): { upper: string; lower: str
     for (const m of lines[i]!.matchAll(/│([^│]+)│/g)) {
       if (m[1]!.trim() !== lower) continue;
       const upper = lines[i - 1]!.slice(m.index + 1, m.index + 1 + m[1]!.length);
+      // すぐ上が枠線なら、見つけたのは上段なので飛ばす
+      if (/^─+$/.test(upper)) continue;
       return { upper: upper.trim(), lower };
     }
   }
@@ -353,6 +355,59 @@ describe('文字以外のキーを表示する', () => {
     const row = lineWith(frame, 'Tab');
     expect(cellsOf(row)[5]).toBe('QK_B');
     expect(row.length).toBe(before.length);
+  });
+});
+
+describe('押しただけで記号が出るキー', () => {
+  test('LSFT(KC_SCLN) は 1 段の : で表示される（US 配列）', () => {
+    const frame = renderVil(withKeys({ KC_Q: 'LSFT(KC_SCLN)' })).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab'))[1]).toBe(':');
+    expect(keyWithLower(frame, ':')).toEqual({ upper: '', lower: ':' });
+  });
+
+  test('Shift 記号のある数字と記号のキーは、すべて Shift 記号の 1 段で出る', () => {
+    const expected: Record<string, string> = {
+      KC_1: '!',
+      KC_2: '@',
+      KC_3: '#',
+      KC_4: '$',
+      KC_5: '%',
+      KC_6: '^',
+      KC_7: '&',
+      KC_8: '*',
+      KC_9: '(',
+      KC_0: ')',
+      KC_MINUS: '_',
+      KC_EQUAL: '+',
+      KC_LBRACKET: '{',
+      KC_RBRACKET: '}',
+      KC_BSLASH: '|',
+      KC_SCOLON: ':',
+      KC_QUOTE: '"',
+      KC_GRAVE: '~',
+      KC_COMMA: '<',
+      KC_DOT: '>',
+      KC_SLASH: '?',
+    };
+    const letters = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('');
+    const replacements = Object.fromEntries(Object.keys(expected).map((kc, i) => [`KC_${letters[i]}`, `LSFT(${kc})`]));
+    const frame = renderVil(withKeys(replacements)).lastFrame()!;
+    for (const [kc, symbol] of Object.entries(expected)) {
+      expect(keyWithLower(frame, symbol), kc).toEqual({ upper: '', lower: symbol });
+    }
+  });
+
+  test('LSFT(KC_A) は 1 段の A で出る', () => {
+    const frame = renderVil(withKeys({ KC_Q: 'LSFT(KC_A)' })).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab')).slice(0, 2)).toEqual(['Tab', 'A']);
+    expect(keyWithLower(frame, 'A')).toEqual({ upper: '', lower: 'A' });
+  });
+
+  test('RSFT(...) も LSFT(...) と同じように出る', () => {
+    const frame = renderVil(withKeys({ KC_Q: 'RSFT(KC_SCLN)', KC_W: 'RSFT(KC_1)', KC_E: 'RSFT(KC_A)' })).lastFrame()!;
+    expect(cellsOf(lineWith(frame, 'Tab')).slice(0, 4)).toEqual(['Tab', ':', '!', 'A']);
+    expect(keyWithLower(frame, ':').upper).toBe('');
+    expect(keyWithLower(frame, '!').upper).toBe('');
   });
 });
 
