@@ -85,6 +85,8 @@ const NAMED: Record<NamedKey, string> = {
   WHEEL_DOWN: 'WhD',
   WHEEL_LEFT: 'WhL',
   WHEEL_RIGHT: 'WhR',
+  LANG1: 'かな',
+  LANG2: '英数',
 };
 
 /** 割り当てを、キートップに書く文字に変える */
@@ -99,6 +101,12 @@ export function legendOf(binding: Binding | null, maxWidth: number): Legend {
       return single(`L${binding.layer}`);
     case 'hold-tap':
       return withHold(holdOf(binding.hold), binding.tap, maxWidth);
+    case 'mouse-click':
+      return single(binding.button === 'left' ? 'LClk' : 'RClk');
+    case 'output':
+      return single(binding.output === 'usb' ? 'USB' : 'BLE');
+    case 'bluetooth-next':
+      return single('BT>');
     case 'user':
       return single(`U${binding.id}`);
     case 'key':

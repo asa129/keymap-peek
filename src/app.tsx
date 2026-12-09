@@ -36,7 +36,8 @@ function requiredWidth(keyboard: Keyboard): number {
 
 function UnsupportedKeyboard({ identity }: { identity: KeyboardIdentity }) {
   const { exit } = useApp();
-  const message = `対応していないキーボードです (uid: ${identity.uid})`;
+  const clue = identity.format === 'vil' ? `uid: ${identity.uid}` : `キー数: ${identity.keyCount}`;
+  const message = `対応していないキーボードです (${clue})`;
 
   useEffect(() => {
     exit(new Error(message));

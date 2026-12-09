@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { render } from 'ink';
 import { App } from './app.js';
 import type { Keymap } from './keymap.js';
-import { parseVil, VilError } from './vil.js';
+import { parseKeymap } from './parse.js';
+import { VilError } from './vil.js';
 
 const USAGE = 'Usage: keymap-peek <file.vil>';
 
@@ -41,7 +42,7 @@ function load(path: string): Keymap {
   }
 
   try {
-    return parseVil(source);
+    return parseKeymap(path, source);
   } catch (error) {
     if (error instanceof VilError) fail(`.vil として読めません: ${path}（${error.message}）`);
     throw error;
