@@ -4,7 +4,8 @@ import { cleanup, render as renderInk } from 'ink-testing-library';
 import { afterEach, describe, expect, test } from 'vitest';
 import { App } from '../src/app.js';
 import { findKeyboard } from '../src/keyboards.js';
-import { parseVil, type Keymap } from '../src/keymap.js';
+import type { Keymap } from '../src/keymap.js';
+import { parseVil } from '../src/vil.js';
 
 const sample = readFileSync(new URL('../samples/cornix-default-keymap.vil', import.meta.url), 'utf8');
 const CORNIX_UID = '16882930253541522617';
@@ -37,20 +38,27 @@ function layerList(frame: string): string {
   return lineWith(frame, ']');
 }
 
+type RawVil = { layout: (string | number)[][][]; encoder_layout: [string, string][][] };
+
+/** `.vil` の中身を JSON として書き換える。uid は桁が丸められないよう、文字列のまま運ぶ */
+function editVil(source: string, edit: (vil: RawVil) => void): string {
+  const vil = JSON.parse(source.replace(/"uid":\s*(\d+)/, '"uid": "$1"'));
+  edit(vil);
+  return JSON.stringify(vil).replace(/"uid":"(\d+)"/, '"uid":$1');
+}
+
 /** レイヤー `layer` のエンコーダー以外の全キーを、`keycodes(i)` が返すキーコードに書き換える */
-function fillLayer(keymap: Keymap, layer: number, keycodes: (i: number) => string): Keymap {
-  const encoders = findKeyboard(keymap.uid)!
+function fillLayer(source: string, layer: number, keycodes: (i: number) => string): string {
+  const encoders = findKeyboard(parseVil(source).identity)!
     .keys.filter((k) => k.kind === 'encoder')
-    .map((k) => k.matrix.join(','));
-  let i = 0;
-  const layers = keymap.layers.map((rows, l) =>
-    l !== layer
-      ? rows
-      : rows.map((cols, r) =>
-          cols.map((kc, c) => (kc === null || encoders.includes(`${r},${c}`) ? kc : keycodes(i++))),
-        ),
-  );
-  return { ...keymap, layers };
+    .map((k) => k.position);
+  return editVil(source, (vil) => {
+    let position = 0;
+    let i = 0;
+    vil.layout[layer] = vil.layout[layer]!.map((cols) =>
+      cols.map((kc) => (kc === -1 || encoders.includes(position++) ? kc : keycodes(i++))),
+    );
+  });
 }
 
 /** `needle` を含む行を返す */
@@ -265,13 +273,13 @@ describe('空レイヤー', () => {
   });
 
   test('すべてのキーを KC_TRNS にしたレイヤーは空レイヤー', () => {
-    const keymap = fillLayer(parseVil(sample), 1, () => 'KC_TRNS');
-    expect(layerList(renderKeymap(keymap).lastFrame()!)).toContain('·1');
+    const source = fillLayer(sample, 1, () => 'KC_TRNS');
+    expect(layerList(renderVil(source).lastFrame()!)).toContain('·1');
   });
 
   test('KC_NO と KC_TRNS が混ざったレイヤーは空レイヤー', () => {
-    const keymap = fillLayer(parseVil(sample), 1, (i) => (i % 2 === 0 ? 'KC_NO' : 'KC_TRNS'));
-    expect(layerList(renderKeymap(keymap).lastFrame()!)).toContain('·1');
+    const source = fillLayer(sample, 1, (i) => (i % 2 === 0 ? 'KC_NO' : 'KC_TRNS'));
+    expect(layerList(renderVil(source).lastFrame()!)).toContain('·1');
   });
 
   test('空レイヤーを選んでも、中身が表示される', async () => {
@@ -352,8 +360,14 @@ describe('エンコーダーの回転を表示する', () => {
   test('parseVil は、レイヤーごとのエンコーダーの割り当てを読み込む', () => {
     const keymap = parseVil(sample);
     expect(keymap.encoders[0]).toEqual([
-      ['KC_VOLD', 'KC_VOLU'],
-      ['KC_WH_U', 'KC_WH_D'],
+      [
+        { kind: 'key', key: 'VOLUME_DOWN' },
+        { kind: 'key', key: 'VOLUME_UP' },
+      ],
+      [
+        { kind: 'key', key: 'WHEEL_UP' },
+        { kind: 'key', key: 'WHEEL_DOWN' },
+      ],
     ]);
     expect(keymap.encoders).toHaveLength(keymap.layers.length);
   });
@@ -379,11 +393,13 @@ describe('エンコーダーの回転を表示する', () => {
   });
 
   test('レイヤーを切り替えると、そのレイヤーの回転の割り当てに切り替わる', async () => {
-    const keymap = parseVil(sample);
-    const encoders = keymap.encoders.map((pairs, l) =>
-      l === 1 ? [['KC_LEFT', 'KC_RIGHT'], ['KC_MPRV', 'KC_MNXT']] as [string, string][] : pairs,
-    );
-    const { stdin, lastFrame } = renderKeymap({ ...keymap, encoders });
+    const source = editVil(sample, (vil) => {
+      vil.encoder_layout[1] = [
+        ['KC_LEFT', 'KC_RIGHT'],
+        ['KC_MPRV', 'KC_MNXT'],
+      ];
+    });
+    const { stdin, lastFrame } = renderVil(source);
     await press(stdin, '1');
     expect(lastFrame()).toContain('↺ ←');
     expect(lastFrame()).toContain('↻ →');

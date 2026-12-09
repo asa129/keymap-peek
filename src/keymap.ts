@@ -1,63 +1,83 @@
-/** キーマップ中の 1 キーの割り当て。キーがないマトリクス位置は null。 */
-export type Keycode = string;
+// キーマップの中立の形（ADR 0003）。
+// 形式（.vil / ZMK .keymap）ごとの読み込みがこの形に変換し、表示側はこの形だけを見る。
+
+/** Shift と一緒に押すと別の文字が入力されるキー。数字と記号 */
+export type ShiftableKey =
+  | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '0'
+  | 'MINUS'
+  | 'EQUAL'
+  | 'LEFT_BRACKET'
+  | 'RIGHT_BRACKET'
+  | 'BACKSLASH'
+  | 'SEMICOLON'
+  | 'QUOTE'
+  | 'GRAVE'
+  | 'COMMA'
+  | 'DOT'
+  | 'SLASH';
+
+/** Shift で変わらない、名前で表すキー */
+export type NamedKey =
+  | 'ENTER' | 'BACKSPACE' | 'TAB' | 'ESCAPE' | 'DELETE' | 'INSERT' | 'CAPS_LOCK' | 'SPACE'
+  | 'HOME' | 'END' | 'PAGE_UP' | 'PAGE_DOWN' | 'PRINT_SCREEN'
+  | 'LEFT_SHIFT' | 'RIGHT_SHIFT' | 'LEFT_CTRL' | 'RIGHT_CTRL'
+  | 'LEFT_ALT' | 'RIGHT_ALT' | 'LEFT_GUI' | 'RIGHT_GUI'
+  | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'
+  | 'MUTE' | 'VOLUME_UP' | 'VOLUME_DOWN' | 'PLAY_PAUSE' | 'NEXT_TRACK' | 'PREVIOUS_TRACK'
+  | 'MOUSE_BUTTON_1' | 'MOUSE_BUTTON_2' | 'MOUSE_BUTTON_3' | 'MOUSE_BUTTON_4' | 'MOUSE_BUTTON_5'
+  | 'WHEEL_UP' | 'WHEEL_DOWN' | 'WHEEL_LEFT' | 'WHEEL_RIGHT';
+
+/** 英字キー。名前は大文字 1 文字 */
+export type LetterKey = `${'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z'}`;
+
+/** ファンクションキー（F1、F12 など） */
+export type FunctionKey = `F${number}`;
+
+/** 形式によらないキーの名前 */
+export type KeyName = LetterKey | FunctionKey | ShiftableKey | NamedKey;
+
+/** 修飾キーの種類。左右は区別しない */
+export type Modifier = 'ctrl' | 'shift' | 'alt' | 'gui';
+
+/** ホールドしたときの機能 */
+export type Hold =
+  /** その番号のレイヤーに切り替える */
+  | { kind: 'layer'; layer: number }
+  /** 修飾キーとして働く */
+  | { kind: 'modifier'; modifier: Modifier };
+
+/** 1 つのキーへの割り当て */
+export type Binding =
+  /** 何も割り当てられていない。キーがない位置もこれ */
+  | { kind: 'none' }
+  /** 透過 */
+  | { kind: 'transparent' }
+  /** キーを押す */
+  | { kind: 'key'; key: KeyName }
+  /** 押している間、その番号のレイヤーに切り替える */
+  | { kind: 'layer'; layer: number }
+  /** ホールドとタップで別の機能 */
+  | { kind: 'hold-tap'; hold: Hold; tap: Binding }
+  /** キーボード独自のキー（Vial の USER00 など）。id は番号の文字列 */
+  | { kind: 'user'; id: string }
+  /** keymap-peek が知らない割り当て。name は形式ごとの元の名前 */
+  | { kind: 'unknown'; name: string };
+
+/** エンコーダーを回したときの割り当て。[左回転（↺）, 右回転（↻）] */
+export type EncoderRotation = readonly [ccw: Binding, cw: Binding];
+
+/**
+ * キーマップがどのキーボードのものかを見分ける手がかり。形式ごとに違う（ADR 0002）。
+ * - `.vil`: Vial がキーボードの種類ごとに振る uid
+ */
+export type KeyboardIdentity = { format: 'vil'; uid: bigint };
 
 export type Keymap = {
-  /** Vial がキーボードの種類ごとに振る番号。Number の安全な範囲を超えるので bigint で持つ。 */
-  uid: bigint;
-  /** layers[レイヤー][行][列]。マトリクス位置の順に並ぶ。 */
-  layers: (Keycode | null)[][][];
-  /** encoders[レイヤー][エンコーダー番号] = [左回転, 右回転] */
+  identity: KeyboardIdentity;
+  /** layers[レイヤー][キー番号] */
+  layers: Binding[][];
+  /** encoders[レイヤー][エンコーダー番号] */
   encoders: EncoderRotation[][];
 };
 
-/** エンコーダーを回したときの割り当て。[左回転（↺）, 右回転（↻）] */
-export type EncoderRotation = readonly [ccw: Keycode, cw: Keycode];
-
-type ReviverContext = { source?: string };
-
-/** `.vil` として読めないときのエラー。理由で「JSON として読めない」と「必要な項目がない」を区別する */
-export class VilError extends Error {
-  constructor(
-    readonly reason: 'invalid-json' | 'missing-field',
-    message: string,
-  ) {
-    super(message);
-    this.name = 'VilError';
-  }
-}
-
-type RawVil = {
-  uid?: unknown;
-  layout?: unknown;
-  encoder_layout?: [string, string][][];
-};
-
-/** Vial が書き出した `.vil`（JSON）を読み込む。読めないときは `VilError` を投げる。 */
-export function parseVil(source: string): Keymap {
-  let raw: RawVil;
-  try {
-    raw = JSON.parse(source, (key, value, context?: ReviverContext) => {
-      // uid は 2^53 を超えるので、数値になる前の文字列から読む
-      if (key === 'uid' && typeof value === 'number' && context?.source) {
-        return BigInt(context.source);
-      }
-      return value;
-    }) as RawVil;
-  } catch {
-    throw new VilError('invalid-json', 'JSON として読めません');
-  }
-
-  if (typeof raw?.uid !== 'bigint') throw new VilError('missing-field', 'uid がありません');
-  if (!Array.isArray(raw.layout)) throw new VilError('missing-field', 'layout がないか、配列ではありません');
-
-  const layout = raw.layout as (string | number)[][][];
-  return {
-    uid: raw.uid,
-    layers: layout.map((rows) =>
-      rows.map((cols) => cols.map((kc) => (typeof kc === 'string' ? kc : null))),
-    ),
-    encoders: layout.map((_, layer) =>
-      (raw.encoder_layout?.[layer] ?? []).map(([ccw, cw]) => [ccw, cw] as const),
-    ),
-  };
-}
+export const NONE: Binding = { kind: 'none' };

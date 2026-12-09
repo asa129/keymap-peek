@@ -1,7 +1,9 @@
-/** 物理配置上の 1 キー。マトリクス位置と、画面上の格子の位置を対応させる。 */
+import type { Binding, KeyboardIdentity } from './keymap.js';
+
+/** 物理配置上の 1 キー。キー番号と、画面上の格子の位置を対応させる。 */
 export type PhysicalKey = {
-  /** キーマップ中の [行, 列] */
-  matrix: readonly [number, number];
+  /** キーマップ中のキー番号 */
+  position: number;
   /** 画面上の列（左端が 0） */
   x: number;
   /** 画面上の段（上が 0） */
@@ -21,7 +23,8 @@ export type EncoderRotationSlot = {
 
 export type Keyboard = {
   name: string;
-  uid: bigint;
+  /** キーマップがこのキーボードのものかを見分ける手がかり */
+  identity: KeyboardIdentity;
   /** 画面上の列数 */
   width: number;
   /** 画面上の段数 */
@@ -31,6 +34,14 @@ export type Keyboard = {
   keys: PhysicalKey[];
   rotations: EncoderRotationSlot[];
 };
+
+/** Cornix の `.vil` の 1 行の列数 */
+const CORNIX_COLUMNS = 7;
+
+/** Cornix のマトリクス位置 [行, 列] を、`.vil` のキー番号（行ごとにつないだ順）に変える */
+function cornixPosition(row: number, col: number): number {
+  return row * CORNIX_COLUMNS + col;
+}
 
 /**
  * Cornix の物理配置。
@@ -42,15 +53,15 @@ const cornix: Keyboard = (() => {
   const keys: PhysicalKey[] = [];
   for (let y = 0; y < 4; y++) {
     for (let c = 0; c < 6; c++) {
-      keys.push({ matrix: [y, c], x: c, y, kind: 'key' });
-      keys.push({ matrix: [y + 4, c], x: 13 - c, y, kind: 'key' });
+      keys.push({ position: cornixPosition(y, c), x: c, y, kind: 'key' });
+      keys.push({ position: cornixPosition(y + 4, c), x: 13 - c, y, kind: 'key' });
     }
   }
-  keys.push({ matrix: [2, 6], x: 6, y: 2, kind: 'encoder' });
-  keys.push({ matrix: [5, 6], x: 7, y: 2, kind: 'encoder' });
+  keys.push({ position: cornixPosition(2, 6), x: 6, y: 2, kind: 'encoder' });
+  keys.push({ position: cornixPosition(5, 6), x: 7, y: 2, kind: 'encoder' });
   return {
     name: 'Cornix',
-    uid: 16882930253541522617n,
+    identity: { format: 'vil', uid: 16882930253541522617n },
     width: 14,
     height: 4,
     splitAt: 7,
@@ -65,22 +76,20 @@ const cornix: Keyboard = (() => {
 
 const keyboards: Keyboard[] = [cornix];
 
-export function findKeyboard(uid: bigint): Keyboard | undefined {
-  return keyboards.find((kb) => kb.uid === uid);
+/** キーマップの見分ける手がかりから、登録されているキーボードを探す */
+export function findKeyboard(identity: KeyboardIdentity): Keyboard | undefined {
+  return keyboards.find((kb) => kb.identity.format === identity.format && kb.identity.uid === identity.uid);
 }
-
-/** 何も割り当てられていない、または透過のキーコード */
-const BLANK_KEYCODES = new Set(['KC_NO', 'KC_TRNS']);
 
 /**
  * 空レイヤーかどうか。エンコーダーを除くすべてのキーが、
  * 何も割り当てられていないか透過なら空レイヤー。
  */
-export function isEmptyLayer(keyboard: Keyboard, layer: (string | null)[][]): boolean {
+export function isEmptyLayer(keyboard: Keyboard, layer: Binding[]): boolean {
   return keyboard.keys
     .filter((key) => key.kind !== 'encoder')
     .every((key) => {
-      const keycode = layer[key.matrix[0]]?.[key.matrix[1]] ?? null;
-      return keycode === null || BLANK_KEYCODES.has(keycode);
+      const kind = layer[key.position]?.kind ?? 'none';
+      return kind === 'none' || kind === 'transparent';
     });
 }

@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { render } from 'ink-testing-library';
 import { App } from '../src/app.js';
-import { parseVil } from '../src/keymap.js';
+import { parseVil } from '../src/vil.js';
 
 const KEYS: Record<string, string> = { right: '\u001B[C', left: '\u001B[D' };
 
