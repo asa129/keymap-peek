@@ -3,13 +3,21 @@
 // combo、`sensor-bindings` などは読まない。
 import { isLetterKey, isShiftableKey, NONE, type Binding, type KeyName, type Keymap, type Modifier, type ShiftableKey } from './keymap.js';
 
+/** `.keymap` として読めないときに投げる */
+export class ZmkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ZmkError';
+  }
+}
+
 /**
- * `.keymap` を読み込む。キー番号は `bindings` に書かれた順。
- * レイヤーは `keymap` の中に書かれた順に並べる。
+ * `.keymap` を読み込む。読めないときは `ZmkError` を投げる。
+ * キー番号は `bindings` に書かれた順。レイヤーは `keymap` の中に書かれた順に並べる。
  */
 export function parseZmk(source: string): Keymap {
   const keymap = nodeBody(withoutComments(source), 'keymap');
-  if (keymap === null) throw new Error('keymap が見つかりません');
+  if (keymap === null) throw new ZmkError('keymap が見つかりません');
 
   const layers = [...keymap.matchAll(/[\w-]+\s*\{([^{}]*)\}/g)].flatMap((layer) => {
     const bindings = layer[1]!.match(/(?<![\w-])bindings\s*=\s*<([^>]*)>/);
@@ -40,12 +48,47 @@ function nodeBody(source: string, name: string): string | null {
   return null;
 }
 
-/** `&kp A &lt 2 SPACE` を、`&` ごとの割り当て（[名前, 引数...]）に分ける */
+/**
+ * `&kp A &lt 2 SPACE` を、`&` ごとの割り当て（[名前, 引数...]）に分ける。
+ * `&` で始まらない割り当て（`#define` で付けた名前など）があれば `ZmkError` を投げる
+ */
 function splitBindings(text: string): string[][] {
-  return text
-    .split('&')
-    .map((part) => part.trim().split(/\s+/).filter(Boolean))
-    .filter((tokens) => tokens.length > 0);
+  const [before, ...parts] = text.split('&');
+  const leading = before!.trim();
+  if (leading) throw unsupportedWriting(leading.split(/\s+/)[0]!);
+
+  return parts.map((part) => {
+    const tokens = part.trim().split(/\s+/).filter(Boolean);
+    const count = paramCount(tokens);
+    // 引数の数を知っている割り当てで、引数より後ろに残った言葉は、& で始まらない割り当て
+    if (count !== undefined && tokens.length > 1 + count) throw unsupportedWriting(tokens[1 + count]!);
+    return tokens;
+  }).filter((tokens) => tokens.length > 0);
+}
+
+function unsupportedWriting(writing: string): ZmkError {
+  return new ZmkError(`対応していない書き方です: ${writing}`);
+}
+
+/** 割り当ての引数の数。keymap-peek が知らない割り当てなら undefined */
+function paramCount([behavior, first]: string[]): number | undefined {
+  switch (behavior) {
+    case 'none':
+    case 'trans':
+      return 0;
+    case 'kp':
+    case 'mo':
+    case 'mkp':
+    case 'out':
+      return 1;
+    case 'lt':
+    case 'mt':
+      return 2;
+    case 'bt':
+      return first === 'BT_SEL' || first === 'BT_DISC' ? 2 : 1;
+    default:
+      return undefined;
+  }
 }
 
 /** ZMK のキーの名前と、中立のキーの名前の対応 */

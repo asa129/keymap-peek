@@ -69,3 +69,27 @@ describe('読み込めないファイルのエラー', () => {
     expectFailedBeforeTui(run(file), '.vil として読めません', 'layout');
   });
 });
+
+describe('読み込めない .keymap のエラー', () => {
+  const sample = readFileSync(new URL('../samples/torabo-tsuki-lp.keymap', import.meta.url), 'utf8');
+
+  test('keymap { ... } がないファイルを渡すと、.keymap として読めないことを表示する', () => {
+    const file = fileWith('no-keymap.keymap', '/ {\n  combos { };\n};\n');
+    expectFailedBeforeTui(run(file), '.keymap として読めません', 'keymap が見つかりません');
+  });
+
+  test('bindings の先頭に & で始まらない割り当てがあると、その書き方を含めて対応していないと表示する', () => {
+    const file = fileWith('define-first.keymap', sample.replace('&kp ESC', 'MY_ESC'));
+    expectFailedBeforeTui(run(file), '対応していない', 'MY_ESC');
+  });
+
+  test('bindings の途中に & で始まらない割り当てがあると、その書き方を含めて対応していないと表示する', () => {
+    const file = fileWith('define-middle.keymap', sample.replace('&kp N1', 'HOME_N1'));
+    expectFailedBeforeTui(run(file), '対応していない', 'HOME_N1');
+  });
+
+  test('1 レイヤーのキー数が 66 でないと、対応していないキーボードとキー数を表示する', () => {
+    const file = fileWith('65-keys.keymap', sample.replace('&kp ESC', ''));
+    expectFailedBeforeTui(run(file), '対応していないキーボード', 'キー数: 65');
+  });
+});
