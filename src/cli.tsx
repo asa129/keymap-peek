@@ -2,9 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { render } from 'ink';
 import { App } from './app.js';
+import { findKeyboard } from './keyboards.js';
 import type { Keymap } from './keymap.js';
 import { parseKeymap } from './parse.js';
 import { VilError } from './vil.js';
+import { ZmkError } from './zmk.js';
 
 const USAGE = 'Usage: keymap-peek <file.vil>';
 
@@ -41,12 +43,20 @@ function load(path: string): Keymap {
     throw error;
   }
 
+  let keymap: Keymap;
   try {
-    return parseKeymap(path, source);
+    keymap = parseKeymap(path, source);
   } catch (error) {
     if (error instanceof VilError) fail(`.vil として読めません: ${path}（${error.message}）`);
+    if (error instanceof ZmkError) fail(`.keymap として読めません: ${path}（${error.message}）`);
     throw error;
   }
+
+  const { identity } = keymap;
+  if (identity.format === 'zmk' && !findKeyboard(identity)) {
+    fail(`対応していないキーボードです: ${path}（キー数: ${identity.keyCount}）`);
+  }
+  return keymap;
 }
 
 function fail(message: string): never {
