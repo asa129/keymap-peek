@@ -54,7 +54,7 @@ function load(path: string): Keymap {
 
   const { identity } = keymap;
   if (identity.format === 'zmk' && !findKeyboard(identity)) {
-    fail(`対応していないキーボードです: ${path}（キー数: ${identity.keyCount}）`);
+    fail(`対応していないキーボードです: ${path}（割り当ての数: ${identity.bindingCount}）`);
   }
   return keymap;
 }

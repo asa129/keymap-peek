@@ -25,7 +25,7 @@ export function parseZmk(source: string): Keymap {
   });
 
   return {
-    identity: { format: 'zmk', keyCount: layers[0]?.length ?? 0 },
+    identity: { format: 'zmk', bindingCount: layers[0]?.length ?? 0 },
     layers,
     encoders: layers.map(() => []),
   };
