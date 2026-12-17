@@ -74,8 +74,11 @@ const cornix: Keyboard = (() => {
   };
 })();
 
-/** torabo-tsuki の `.keymap` の、1 レイヤーの割り当ての数。大きさ（S / M / L）によらず L の分まで書かれている */
+/** 配布時の torabo-tsuki の `.keymap` の、1 レイヤーの割り当ての数。大きさ（S / M / L）によらず L の分まで書かれている */
 const TORABO_TSUKI_BINDING_COUNT = 66;
+
+/** ZMK Studio で本体から読み出した、S の torabo-tsuki の `.keymap` の、1 レイヤーの割り当ての数（ADR 0006） */
+const TORABO_TSUKI_S_BINDING_COUNT = 44;
 
 /**
  * torabo-tsuki（S）の物理配置（ADR 0005）。S で使う 44 キーだけを、方眼に並べる。
@@ -85,7 +88,7 @@ const TORABO_TSUKI_BINDING_COUNT = 66;
  * - 数字の段（0〜11）、両端の列、2 段目の内側（30、31）は S にないので描かない
  * - 列ごとの上下のずれと、親指のキーの回転は描かない
  */
-const toraboTsuki: Keyboard = (() => {
+const toraboTsukiKeys: PhysicalKey[] = (() => {
   /** 段ごとの [左端の列, 左端のキー番号, キーの数] */
   const runs: [x: number, position: number, count: number][][] = [
     [
@@ -99,23 +102,39 @@ const toraboTsuki: Keyboard = (() => {
     [[0, 39, 12]],
     [[0, 53, 12]],
   ];
-  const keys: PhysicalKey[] = runs.flatMap((row, y) =>
+  return runs.flatMap((row, y) =>
     row.flatMap(([x, position, count]) =>
       Array.from({ length: count }, (_, i): PhysicalKey => ({ position: position + i, x: x + i, y, kind: 'key' })),
     ),
   );
+})();
+
+function toraboTsuki(bindingCount: number, keys: PhysicalKey[]): Keyboard {
   return {
     name: 'torabo-tsuki',
-    identity: { format: 'zmk', bindingCount: TORABO_TSUKI_BINDING_COUNT },
+    identity: { format: 'zmk', bindingCount },
     width: 12,
     height: 4,
     splitAt: 6,
     keys,
     rotations: [],
   };
-})();
+}
 
-const keyboards: Keyboard[] = [cornix, toraboTsuki];
+/**
+ * 割り当てが 44 個の `.keymap` は、S の 44 キーに、上の段から左から順に書かれている（ADR 0006）。
+ * なので、S の物理配置のキー番号を 0 から振り直す。
+ */
+const toraboTsukiS = toraboTsuki(
+  TORABO_TSUKI_S_BINDING_COUNT,
+  toraboTsukiKeys.map((key, position) => ({ ...key, position })),
+);
+
+const keyboards: Keyboard[] = [
+  cornix,
+  toraboTsuki(TORABO_TSUKI_BINDING_COUNT, toraboTsukiKeys),
+  toraboTsukiS,
+];
 
 /** キーマップの見分ける手がかりから、登録されているキーボードを探す */
 export function findKeyboard(identity: KeyboardIdentity): Keyboard | undefined {

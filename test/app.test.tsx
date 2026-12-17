@@ -11,6 +11,7 @@ import { parseZmk } from '../src/zmk.js';
 const sample = readFileSync(new URL('../samples/cornix-default-keymap.vil', import.meta.url), 'utf8');
 const CORNIX_UID = '16882930253541522617';
 const toraboTsuki = readFileSync(new URL('../samples/torabo-tsuki-lp.keymap', import.meta.url), 'utf8');
+const toraboTsukiS = readFileSync(new URL('../samples/torabo-tsuki-lp-s.keymap', import.meta.url), 'utf8');
 
 afterEach(() => cleanup());
 
@@ -642,5 +643,29 @@ describe('torabo-tsuki の .keymap を表示する', () => {
     const width = 74;
     expect(renderZmk(toraboTsuki, width).lastFrame()).toContain('かな');
     expect(renderZmk(toraboTsuki, width - 1).lastFrame()).toContain('ターミナルの幅を広げてください');
+  });
+});
+
+describe('本体から読み出した、割り当てが 44 個の torabo-tsuki の .keymap を表示する', () => {
+  test('torabo-tsuki の S として、44 キーを描く', () => {
+    const frame = renderZmk(toraboTsukiS).lastFrame()!;
+    expect(frame).toContain('torabo-tsuki');
+    expect(frame.match(/┌/g)).toHaveLength(44);
+  });
+
+  test('レイヤー 0 の左上は Q で、1 段目は Q から P まで並ぶ', () => {
+    const line = lineWith(renderZmk(toraboTsukiS).lastFrame()!, 'Q');
+    expect(cellsOf(line)).toEqual(['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P']);
+  });
+
+  test('3 段目は、書かれた順に Z から / まで 12 キー並ぶ', () => {
+    const line = lineWith(renderZmk(toraboTsukiS).lastFrame()!, 'Z');
+    expect(cellsOf(line)).toEqual(['Z', 'X', 'C', 'V', 'B', 'L1', 'LClk', 'N', 'M', ',', '.', '/']);
+  });
+
+  test('知らない割り当て（&sl、&to）は名前のまま出る', () => {
+    const keys = keysInRow(renderZmk(toraboTsukiS).lastFrame()!, 'Bspc');
+    expect(keys[4]).toEqual({ upper: '', lower: 'sl' });
+    expect(keys[11]).toEqual({ upper: '', lower: 'to' });
   });
 });
