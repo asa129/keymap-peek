@@ -88,8 +88,8 @@ describe('読み込めない .keymap のエラー', () => {
     expectFailedBeforeTui(run(file), '対応していない', 'HOME_N1');
   });
 
-  test('1 レイヤーのキー数が 66 でないと、対応していないキーボードとキー数を表示する', () => {
+  test('1 レイヤーの割り当ての数が 66 でないと、対応していないキーボードと割り当ての数を表示する', () => {
     const file = fileWith('65-keys.keymap', sample.replace('&kp ESC', ''));
-    expectFailedBeforeTui(run(file), '対応していないキーボード', 'キー数: 65');
+    expectFailedBeforeTui(run(file), '対応していないキーボード', '割り当ての数: 65');
   });
 });

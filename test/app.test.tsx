@@ -531,27 +531,50 @@ describe('torabo-tsuki の .keymap を表示する', () => {
     expect(layerList(frame)).toMatch(/\[0\]\s+1\s+2\s+3\s*$/);
   });
 
-  test('1 段目は、左手の Esc から右手の Bspc まで実物どおりに並ぶ', () => {
+  test('S で使う 44 キーだけを描く', () => {
     const frame = renderZmk(toraboTsuki).lastFrame()!;
-    expectInOrder(lineWith(frame, 'Esc'), ['Esc', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Bspc']);
+    expect(frame.match(/┌/g)).toHaveLength(44);
   });
 
-  test('3 段目の内側に、左右のマウスのクリックが並ぶ', () => {
+  test('数字の段、両端の列、2 段目の内側のマウスのクリックは描かない', () => {
     const frame = renderZmk(toraboTsuki).lastFrame()!;
-    expectInOrder(lineWith(frame, 'Caps'), ['Caps', 'A', 'S', 'D', 'F', 'G', 'LClk', 'RClk', 'H', 'J', 'K', 'L', ';', "'"]);
+    for (const label of ['Esc', 'Tab', 'Caps', 'LClk', 'RClk']) expect(frame, label).not.toContain(label);
+    expect(() => keyWithLower(frame, '1')).toThrow();
+  });
+
+  test('1 段目は Q から P まで並び、左上が Q', () => {
+    const line = lineWith(renderZmk(toraboTsuki).lastFrame()!, 'Q');
+    expect(cellsOf(line)).toEqual(['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P']);
+  });
+
+  test('2 段目は A から ; まで並ぶ', () => {
+    const line = lineWith(renderZmk(toraboTsuki).lastFrame()!, 'A');
+    expect(cellsOf(line)).toEqual(['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';']);
+  });
+
+  test('3 段目は、内側の Spc と Ent を挟んで Z から / まで並ぶ', () => {
+    const line = lineWith(renderZmk(toraboTsuki).lastFrame()!, 'Z');
+    expect(cellsOf(line)).toEqual(['Z', 'X', 'C', 'V', 'B', 'Spc', 'Ent', 'N', 'M', ',', '.', '/']);
+  });
+
+  test('1〜2 段目は、3〜4 段目より片手 1 列ずつ内側が空く', () => {
+    const frame = renderZmk(toraboTsuki).lastFrame()!;
+    const qRow = lineWith(frame, 'Q');
+    const zRow = lineWith(frame, 'Z');
+    expect(qRow.indexOf('│ T ')).toBe(zRow.indexOf('│ B '));
+    expect(qRow.indexOf('│ Y ')).toBe(zRow.indexOf('│ N '));
   });
 
   test('&kp は .vil と同じルールで、通常文字と Shift 記号を出す', () => {
     const frame = renderZmk(toraboTsuki).lastFrame()!;
     expect(keyWithLower(frame, ';').upper).toBe(':');
-    expect(keyWithLower(frame, '1').upper).toBe('!');
+    expect(keyWithLower(frame, ',').upper).toBe('<');
     expect(keyWithLower(frame, 'Q').upper).toBe('');
   });
 
   test('親指の段は、ホールドとタップのキーが実物どおりに並ぶ', () => {
     const keys = keysInRow(renderZmk(toraboTsuki).lastFrame()!, 'かな');
     expect(keys).toEqual([
-      { upper: '', lower: 'Ctl' },
       { upper: '', lower: 'Ctl' },
       { upper: '', lower: 'Gui' },
       { upper: '', lower: 'Alt' },
@@ -563,7 +586,6 @@ describe('torabo-tsuki の .keymap を表示する', () => {
       { upper: '', lower: 'Bspc' },
       { upper: '', lower: 'Alt' },
       { upper: '', lower: 'Gui' },
-      { upper: '', lower: 'Ctl' },
       { upper: '', lower: 'Ctl' },
     ]);
   });
@@ -604,21 +626,21 @@ describe('torabo-tsuki の .keymap を表示する', () => {
 
   test('&none は空欄で出る', () => {
     const frame = renderZmk(toraboTsuki.replace('&kp W ', '&none ')).lastFrame()!;
-    expect(cellsOf(lineWith(frame, 'Tab')).slice(0, 4)).toEqual(['Tab', 'Q', '', 'E']);
+    expect(cellsOf(lineWith(frame, 'Q')).slice(0, 4)).toEqual(['Q', '', 'E', 'R']);
   });
 
   test('知らない機能は、名前を切り詰めて出る', () => {
     const frame = renderZmk(toraboTsuki.replace('&kp T ', '&caps_word ')).lastFrame()!;
-    expect(cellsOf(lineWith(frame, 'Tab'))[5]).toBe('caps');
+    expect(cellsOf(lineWith(frame, 'Q'))[4]).toBe('caps');
   });
 
   test('空レイヤーはない（レイヤー 1 にはマウスのクリックがある）', () => {
     expect(layerList(renderZmk(toraboTsuki).lastFrame()!)).not.toContain('·');
   });
 
-  test('必要な幅は Cornix と同じで、1 文字足りないと「幅を広げてください」が出る', () => {
-    const width = 86;
-    expect(renderZmk(toraboTsuki, width).lastFrame()).toContain('Esc');
+  test('必要な幅は 12 列分の 74 で、1 文字足りないと「幅を広げてください」が出る', () => {
+    const width = 74;
+    expect(renderZmk(toraboTsuki, width).lastFrame()).toContain('かな');
     expect(renderZmk(toraboTsuki, width - 1).lastFrame()).toContain('ターミナルの幅を広げてください');
   });
 });

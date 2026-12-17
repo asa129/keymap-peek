@@ -92,9 +92,9 @@ export type EncoderRotation = readonly [ccw: Binding, cw: Binding];
 /**
  * キーマップがどのキーボードのものかを見分ける手がかり。形式ごとに違う。
  * - `.vil`: Vial がキーボードの種類ごとに振る uid（ADR 0002）
- * - ZMK `.keymap`: 1 レイヤーのキー数（ADR 0004）
+ * - ZMK `.keymap`: 1 レイヤーの割り当ての数（ADR 0005）
  */
-export type KeyboardIdentity = { format: 'vil'; uid: bigint } | { format: 'zmk'; keyCount: number };
+export type KeyboardIdentity = { format: 'vil'; uid: bigint } | { format: 'zmk'; bindingCount: number };
 
 export type Keymap = {
   identity: KeyboardIdentity;

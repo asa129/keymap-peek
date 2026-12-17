@@ -74,32 +74,42 @@ const cornix: Keyboard = (() => {
   };
 })();
 
-/** torabo-tsuki の 1 レイヤーのキー数 */
-const TORABO_TSUKI_KEY_COUNT = 66;
+/** torabo-tsuki の `.keymap` の、1 レイヤーの割り当ての数。大きさ（S / M / L）によらず L の分まで書かれている */
+const TORABO_TSUKI_BINDING_COUNT = 66;
 
 /**
- * torabo-tsuki の物理配置。zmk-keyboard-torabo-tsuki-lp の `config/info.json` の x / y を写したもの。
- * - キー番号は `bindings` の並び順。1〜2 段目は 12 キー、3〜5 段目は 14 キー
- * - info.json では x = 7 の列がどの段も空いている（左右の間）。ここは詰めて、左右の隙間として描く
+ * torabo-tsuki（S）の物理配置（ADR 0005）。S で使う 44 キーだけを、方眼に並べる。
+ * どのキー番号を使うかは、zmk-keyboard-torabo-tsuki-lp の
+ * `boards/shields/torabo_tsuki_lp/torabo_tsuki_lp_layouts.dtsi` にある `position_map_s_1` から写したもの。
+ * - 1〜2 段目は片手 5 キー、3〜4 段目は片手 6 キー。1〜2 段目は、片手 1 列ずつ内側が空く
+ * - 数字の段（0〜11）、両端の列、2 段目の内側（30、31）は S にないので描かない
+ * - 列ごとの上下のずれと、親指のキーの回転は描かない
  */
 const toraboTsuki: Keyboard = (() => {
-  const rows = [
-    [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
-    [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14],
-    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
-    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
-    [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14],
+  /** 段ごとの [左端の列, 左端のキー番号, キーの数] */
+  const runs: [x: number, position: number, count: number][][] = [
+    [
+      [0, 13, 5],
+      [7, 18, 5],
+    ],
+    [
+      [0, 25, 5],
+      [7, 32, 5],
+    ],
+    [[0, 39, 12]],
+    [[0, 53, 12]],
   ];
-  const keys: PhysicalKey[] = [];
-  rows.forEach((xs, y) => {
-    for (const x of xs) keys.push({ position: keys.length, x: x < 7 ? x : x - 1, y, kind: 'key' });
-  });
+  const keys: PhysicalKey[] = runs.flatMap((row, y) =>
+    row.flatMap(([x, position, count]) =>
+      Array.from({ length: count }, (_, i): PhysicalKey => ({ position: position + i, x: x + i, y, kind: 'key' })),
+    ),
+  );
   return {
     name: 'torabo-tsuki',
-    identity: { format: 'zmk', keyCount: TORABO_TSUKI_KEY_COUNT },
-    width: 14,
-    height: 5,
-    splitAt: 7,
+    identity: { format: 'zmk', bindingCount: TORABO_TSUKI_BINDING_COUNT },
+    width: 12,
+    height: 4,
+    splitAt: 6,
     keys,
     rotations: [],
   };
@@ -114,7 +124,7 @@ export function findKeyboard(identity: KeyboardIdentity): Keyboard | undefined {
 
 function sameIdentity(a: KeyboardIdentity, b: KeyboardIdentity): boolean {
   if (a.format === 'vil' && b.format === 'vil') return a.uid === b.uid;
-  if (a.format === 'zmk' && b.format === 'zmk') return a.keyCount === b.keyCount;
+  if (a.format === 'zmk' && b.format === 'zmk') return a.bindingCount === b.bindingCount;
   return false;
 }
 
